@@ -149,6 +149,14 @@ func OpenAIChatRequestToGeminiGenerateContent(c context.Context, textRequest dto
 
 	if !adaptorWithExtraBody {
 		sharedgemini.ApplyThinkingConfig(&geminiRequest, info, textRequest)
+		if geminiRequest.GenerationConfig.ThinkingConfig == nil {
+			if level := geminiThinkingLevelFromEffort(textRequest.ReasoningEffort); level != "" {
+				geminiRequest.GenerationConfig.ThinkingConfig = &dto.GeminiThinkingConfig{
+					ThinkingLevel:   level,
+					IncludeThoughts: true,
+				}
+			}
+		}
 	}
 
 	var safetySettings []dto.GeminiChatSafetySettings
@@ -416,4 +424,22 @@ func OpenAIChatRequestToGeminiGenerateContent(c context.Context, textRequest dto
 	}
 
 	return &geminiRequest, nil
+}
+
+// geminiThinkingLevelFromEffort maps an OpenAI-style reasoning_effort value to a
+// Gemini thinkingLevel. Unknown or empty values return "" (leave the model default).
+func geminiThinkingLevelFromEffort(effort string) string {
+	switch strings.ToLower(strings.TrimSpace(effort)) {
+	case "minimal":
+		return "minimal"
+	case "low":
+		return "low"
+	case "medium":
+		return "medium"
+	case "high":
+		return "high"
+	case "xhigh", "max":
+		return "extra_high"
+	}
+	return ""
 }
